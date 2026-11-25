@@ -1,0 +1,13 @@
+# The kiosk addons — read by install-addons.sh (SSH menu) and the
+# Settings ▸ Addons popup. One addon per line, fields separated by |
+#
+# id | helper script | name | needs music server | marker file in ~/addons | adds a tab | needs a restart | description
+#
+# To add an addon: drop its *-helper.sh in this folder and add a line here.
+nowplaying|nowplaying-helper.sh|Now Playing|yes|nowplaying-addon.js|yes|no|Track, progress and playlist from your player
+tape|tape-deck-helper.sh|Tape Deck|yes|tape-addon.js|yes|no|A retro cassette deck view of what's playing
+spectrum|spectrum-helper.sh|Spectrum / Visualiser|yes|spectrum-addon.js|yes|no|Live spectrum analyser and meters
+bus|bus-helper.sh|TfL Bus Arrivals|no|bus-addon.js|yes|no|Live arrivals for up to three bus routes
+games|games-helper.sh|Games|no|games-addon.js|yes|no|Pong, Breakout, Chess, Gradius and more
+football|football-helper.sh|Football Scores|no|football-addon.js|yes|no|Your team's match plus scores across the English leagues
+bluetooth|bluetooth-helper.sh|Bluetooth Speaker|no|bluetooth-addon.js|no|yes|Play through a Bluetooth speaker or headphones (in Settings)
