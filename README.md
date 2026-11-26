@@ -98,6 +98,8 @@ is logged to `~/addons/logs/`.
 - **Player name**: spaces aren't allowed (they'd break Squeezelite's start-up),
   so `Living Room` becomes `Living-Room`. Rename it in LMS if you like.
 - **New OpenWeather keys** can take an hour or two to start working.
+- **Mouse pointer**: hides after 5 seconds without movement and comes back when
+  you move the mouse or touch the screen (labwc's HideCursor, run by swayidle).
 
 - **Meters at full level**: in Best quality, Squeezelite uses mmap output, so the
   meters read the music at full level whatever the volume (as on piCorePlayer).

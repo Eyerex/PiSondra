@@ -50,7 +50,7 @@ echo ""
 echo "Installing the software the kiosk needs..."
 
 # Update and install required packages
-kiosk_apt_install squeezelite chromium labwc xwayland alsa-utils python3 curl
+kiosk_apt_install squeezelite chromium labwc xwayland alsa-utils python3 curl swayidle wtype
 
 ###############################################
 # WEATHER ICONS (shipped in the icons folder next to this script)
@@ -1582,6 +1582,49 @@ mkdir -p "$USER_HOME/.config/labwc"
 AUTOSTART_FILE="$USER_HOME/.config/labwc/autostart"
 touch "$AUTOSTART_FILE"
 grep -qxF "$USER_HOME/start-kiosk.sh &" "$AUTOSTART_FILE" || echo "$USER_HOME/start-kiosk.sh &" >> "$AUTOSTART_FILE"
+
+###############################################
+# HIDE THE POINTER AFTER 5 SECONDS OF NO MOVEMENT
+#   labwc's HideCursor action hides the pointer until the mouse next moves
+#   (or the screen is touched), but labwc only runs it from a keyboard
+#   shortcut. So: add an Alt+Super+H shortcut for it, and have swayidle
+#   "press" that shortcut with wtype after 5 s of no input. Done by labwc,
+#   so it works over the Material Skin panel too.
+###############################################
+RC_FILE="$USER_HOME/.config/labwc/rc.xml"
+if [ ! -f "$RC_FILE" ]; then
+  if [ -f /etc/xdg/labwc/rc.xml ]; then
+    cp /etc/xdg/labwc/rc.xml "$RC_FILE"        # start from the system settings
+  else
+    printf '<?xml version="1.0"?>\n<labwc_config>\n</labwc_config>\n' > "$RC_FILE"
+  fi
+fi
+python3 - "$RC_FILE" <<'PYEOF'
+import re, sys
+p = sys.argv[1]; s = open(p, encoding="utf-8").read()
+if "HideCursor" in s:
+    sys.exit(0)                                   # already set up
+bind = ('\n    <keybind key="A-W-h">\n      <action name="HideCursor" />\n'
+        '      <action name="WarpCursor" x="-1" y="-1" />\n    </keybind>')
+m = re.search(r"<keyboard\b[^>]*>", s)
+if m:
+    # Defining any shortcut makes labwc drop its built-in ones unless
+    # <default /> is present, so keep those.
+    extra = "" if "<keybind" in s or "<default" in s else "\n    <default />"
+    s = s[:m.end()] + extra + bind + s[m.end():]
+else:
+    root = re.search(r"</(labwc_config|openbox_config)>\s*$", s)
+    if not root:
+        print("⚠️  Couldn't add the pointer shortcut to labwc's rc.xml (unexpected layout).")
+        sys.exit(0)
+    s = s[:root.start()] + "  <keyboard>\n    <default />" + bind + "\n  </keyboard>\n" + s[root.start():]
+open(p, "w", encoding="utf-8").write(s)
+PYEOF
+HIDE_LINE="swayidle -w timeout 5 'wtype -M alt -M logo h -m logo -m alt' &"
+grep -qxF "$HIDE_LINE" "$AUTOSTART_FILE" || echo "$HIDE_LINE" >> "$AUTOSTART_FILE"
+# Leftovers from hide-pointer-test.sh: its change is now the permanent one.
+rm -f "$USER_HOME/.config/labwc/rc.xml.before-pointer-test" "$USER_HOME/.config/labwc/.no-rc-before-pointer-test"
+echo "✅ The pointer hides after 5 seconds without movement."
 
 sudo bash -c 'cat > /usr/share/xsessions/labwc.desktop <<EOF
 [Desktop Entry]

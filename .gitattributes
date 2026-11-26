@@ -1,0 +1,4 @@
+# Keep Linux line endings on every text file, even when edited on Windows,
+# so the scripts never need the "sed -i 's/\r//'" fix on the Pi.
+* text=auto eol=lf
+*.png binary
