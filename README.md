@@ -43,7 +43,13 @@ keeps any addons you've installed (the old page is saved as
 
 ## 2. Add addons (optional)
 
-**On the kiosk screen:** open **Settings ▸ Addons**, tap Install, and answer
+**The PiSondra menu** (Fullscreen, Addons, Reboot, Shutdown) lives inside Material
+Skin: open Material's menu and tap **Application settings**. If Material isn't
+showing (for example the LMS server is off), hold a finger on the clock for a
+second instead. With a page other than Material, there's a Settings button at the
+top left.
+
+**On the kiosk screen:** open the PiSondra menu and choose **Addons**, tap Install, and answer
 any questions by tapping (team, bus stops, player). It shows progress while it
 installs, then reloads the kiosk so the new tab appears. Bluetooth asks to
 restart the kiosk instead.
@@ -75,7 +81,7 @@ already saved, so the music addons won't ask for it again. One reboot at the end
 | `bus-helper.sh`         | TfL Bus Arrivals                             |
 | `games-helper.sh`       | Games                                        |
 | `football-helper.sh`    | Football Scores                              |
-| `bluetooth-helper.sh`   | Bluetooth Speaker (in the Settings menu)     |
+| `bluetooth-helper.sh`   | Bluetooth Speaker (on the PiSondra page)     |
 
 Each addon can also be run on its own, e.g. `bash ~/pisondra/bus-helper.sh`.
 Always run them from the `pisondra` folder: they share files that live there.
@@ -85,7 +91,7 @@ Always run them from the `pisondra` folder: they share files that live there.
 | `kiosk-tabs.js`    | the tab strip every tab addon plugs into (one copy for all)   |
 | `kiosk-common.sh`  | installs `kiosk-tabs.js` and adds it to the kiosk page        |
 | `addons.list`      | the list of addons, used by both the menu and the popup       |
-| `addons-manager.js`, `kiosk-addons-server.py` | the Settings ▸ Addons popup and the small local service that runs the installs |
+| `addons-manager.js`, `kiosk-addons-server.py` | the Addons page (PiSondra ▸ Addons) and the small local service that runs the installs |
 
 The popup only runs scripts from `/opt/kiosk`, a protected copy of the `pisondra` folder
 that `install-kiosk.sh` (and `install-addons.sh`) keep up to date. Each install

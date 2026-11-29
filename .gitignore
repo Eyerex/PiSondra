@@ -1,0 +1,3 @@
+# Python makes these when it runs; they never belong on GitHub
+__pycache__/
+*.pyc

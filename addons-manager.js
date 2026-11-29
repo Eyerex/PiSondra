@@ -1,7 +1,8 @@
-// ── Settings ▸ Addons ─────────────────────────────────────────────────
+// ── PiSondra ▸ Addons ─────────────────────────────────────────────────
 // Install addons from the kiosk screen. Talks to the local addons server
 // (kiosk-addons-server.py, 127.0.0.1:8767) using the secret token from
-// addons-manager-config.js. Styled to match the Bluetooth popup.
+// addons-manager-config.js. Laid out like Material Skin's settings pages,
+// over the Material side of the screen, same as the PiSondra page.
 (function () {
   "use strict";
   var CFG = window.KIOSK_ADDONS || {};
@@ -34,7 +35,7 @@
   function body() { return document.getElementById("ka-body"); }
   function foot() { return document.getElementById("ka-foot"); }
   function setTitle(t) { document.getElementById("ka-title").textContent = t; }
-  function clear() { body().innerHTML = ""; foot().innerHTML = ""; body().scrollTop = 0; }
+  function clear() { body().innerHTML = ""; foot().innerHTML = ""; body().scrollTop = 0; S.back = null; }
   function note(text, cls) { return el("div", "ka-note" + (cls ? " " + cls : ""), text); }
   function loading(text) { clear(); body().appendChild(el("div", "ka-empty", text)); }
 
@@ -44,50 +45,56 @@
     var s = document.createElement("style");
     s.id = "ka-style";
     s.textContent = [
-      "#ka-backdrop{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.45);z-index:2000;display:none;}",
+      "#ka-backdrop{position:fixed;inset:0;z-index:1260;display:none;}",
+      "#left-panel > #ka-backdrop{position:absolute;}",
       "#ka-backdrop.open{display:block;}",
-      "#ka-panel{position:absolute;top:8%;left:50%;transform:translateX(-50%);width:min(480px,94vw);max-height:84vh;display:flex;flex-direction:column;background:rgba(17,17,17,0.95);border:1px solid rgba(255,255,255,0.08);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,0.55);color:#ddd;font-family:sans-serif;overflow:hidden;}",
-      "#ka-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px 14px;font-size:16px;color:#fff;}",
-      "#ka-close{cursor:pointer;color:rgba(255,255,255,0.5);font-size:16px;padding:2px 8px;border-radius:6px;}",
-      "#ka-close:hover{background:rgba(255,255,255,0.07);color:#fff;}",
-      "#ka-body{overflow-y:auto;padding:0 12px 8px 12px;flex:1;}",
-      "#ka-foot{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid rgba(255,255,255,0.08);}",
-      "#ka-foot .ka-grow{flex:1;font-size:12px;color:rgba(255,255,255,0.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
-      ".ka-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid rgba(255,255,255,0.06);}",
-      ".ka-row:first-child{border-top:none;}",
-      ".ka-name{flex:1;min-width:0;}",
-      ".ka-name .n{font-size:14px;color:#eee;}",
-      ".ka-name .d{font-size:11px;color:rgba(255,255,255,0.45);margin-top:2px;}",
-      ".ka-tag{font-size:10px;color:#6fdc8c;border:1px solid rgba(111,220,140,0.5);border-radius:4px;padding:1px 5px;flex:none;}",
-      ".ka-btn{background:rgba(255,255,255,0.07);color:#dfe7f2;border:1px solid rgba(255,255,255,0.15);border-radius:6px;font-family:sans-serif;font-size:13px;padding:8px 12px;cursor:pointer;white-space:nowrap;}",
-      ".ka-btn:hover{background:#2a5fa0;color:#fff;border-color:#5ba3ff;}",
-      ".ka-btn:disabled{opacity:0.4;cursor:default;background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.15);}",
-      ".ka-btn.primary{background:#2a5fa0;border-color:#5ba3ff;color:#fff;}",
-      ".ka-btn.on{background:#3373bc;border-color:#5ba3ff;color:#fff;}",
-      ".ka-btn.danger{color:rgba(255,255,255,0.75);}",
-      ".ka-btn.danger:hover,.ka-btn.danger.primary{background:rgba(180,60,60,0.45);border-color:rgba(220,90,90,0.8);color:#fff;}",
-      ".ka-name .ok{color:#6fdc8c;}",
-      ".ka-sec{padding:10px 2px 6px 2px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,0.4);}",
-      ".ka-intro{font-size:13px;color:#eee;margin:4px 2px 8px 2px;line-height:1.4;}",
-      ".ka-note{font-size:12px;color:rgba(255,255,255,0.6);margin:6px 2px;line-height:1.4;}",
+      "#ka-panel{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;border-radius:var(--panel-radius,12px);background:var(--msk-page,#27292a);color:var(--msk-text,#edece7);font-family:var(--msk-font,Roboto,sans-serif);font-size:15px;}",
+      "#ka-head{flex:0 0 47px;display:flex;align-items:center;background:var(--msk-toolbar,#2b2f30);border-bottom:1px solid var(--msk-line,#3e4243);}",
+      "#ka-close{width:48px;height:47px;margin-left:6px;cursor:pointer;background:url(\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23edece7' d='M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z'/></svg>\") center/24px no-repeat;-webkit-tap-highlight-color:transparent;}",
+      "#ka-title{margin-left:10px;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      "#ka-body{flex:1;overflow-y:auto;padding-bottom:12px;}",
+      "#ka-body::-webkit-scrollbar{width:6px;}#ka-body::-webkit-scrollbar-thumb{background:#595d5f;border-radius:3px;}",
+      "#ka-foot{display:flex;align-items:center;gap:8px;padding:8px;border-top:1px solid var(--msk-line,#3e4243);}",
+      "#ka-foot:empty{display:none;}",
+      "#ka-foot .ka-grow{flex:1;padding-left:8px;font-size:13px;color:var(--msk-sub,#b2b2ae);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      ".ka-sec{padding:20px 16px 6px;color:var(--msk-accent,#5f9bea);font-size:15px;font-weight:500;}",
+      ".ka-sec:empty{display:none;}",
+      ".ka-row,.ka-chosen{position:relative;display:flex;align-items:center;gap:12px;min-height:74px;padding:0 16px;}",
+      ".ka-row + .ka-row::before,.ka-chosen + .ka-chosen::before{content:'';position:absolute;top:0;left:24px;right:24px;border-top:1px solid var(--msk-divider,#3b3c3d);}",
+      ".ka-name,.ka-chosen .t{flex:1;min-width:0;}",
+      ".ka-name .n{font-size:15px;}",
+      ".ka-name .d,.ka-chosen .t small{display:block;margin-top:4px;font-size:13px;color:var(--msk-sub,#b2b2ae);}",
+      ".ka-name .ok{color:var(--msk-accent,#5f9bea);}",
+      ".ka-btn{min-width:64px;height:36px;padding:0 12px;border:0;border-radius:4px;background:transparent;color:var(--msk-accent,#5f9bea);font:500 14px var(--msk-font,Roboto,sans-serif);text-transform:uppercase;letter-spacing:0.04em;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;}",
+      ".ka-btn:active{background:rgba(255,255,255,0.12);}",
+      ".ka-btn:disabled{opacity:0.35;cursor:default;background:transparent;}",
+      ".ka-btn.danger{color:var(--msk-sub,#b2b2ae);}",
+      ".ka-row .ka-btn{min-width:0;padding:0 8px;margin-left:-8px;}",
+      ".ka-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:4px 16px;}",
+      ".ka-grid.three{grid-template-columns:repeat(3,1fr);}",
+      ".ka-grid .ka-btn,.ka-keys .ka-btn{height:auto;min-height:44px;padding:8px 12px;border:1px solid var(--msk-divider,#3b3c3d);color:var(--msk-text,#edece7);text-transform:none;letter-spacing:0;font-weight:400;font-size:15px;white-space:normal;text-align:left;}",
+      ".ka-grid .ka-btn.on,.ka-list .ka-btn.on{border-color:var(--msk-accent,#5f9bea);color:var(--msk-accent,#5f9bea);}",
+      ".ka-list{margin:0;}",
+      ".ka-list .ka-btn{position:relative;display:block;width:100%;height:auto;min-height:56px;padding:10px 16px;border-radius:0;color:var(--msk-text,#edece7);text-transform:none;letter-spacing:0;font-weight:400;font-size:15px;text-align:left;white-space:normal;}",
+      ".ka-list .ka-btn + .ka-btn::before{content:'';position:absolute;top:0;left:24px;right:24px;border-top:1px solid var(--msk-divider,#3b3c3d);}",
+      ".ka-btn .sub{display:block;margin-top:4px;font-size:13px;color:var(--msk-sub,#b2b2ae);}",
+      ".ka-keys{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 16px 0;}",
+      ".ka-keys .ka-btn{text-align:center;font-size:18px;padding:8px 0;}",
+      ".ka-display{margin:16px 16px 0;padding:8px;min-height:36px;border-bottom:2px solid var(--msk-accent,#5f9bea);font-size:28px;letter-spacing:4px;text-align:center;}",
+      ".ka-add{margin:4px 8px;}",
+      ".ka-intro{margin:16px 16px 8px;font-size:15px;line-height:1.45;}",
+      ".ka-note{margin:8px 16px;font-size:13px;line-height:1.45;color:var(--msk-sub,#b2b2ae);}",
       ".ka-note.warn{color:#ffd27a;}",
       ".ka-note.bad{color:#ff8a8a;}",
-      ".ka-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;}",
-      ".ka-grid.three{grid-template-columns:repeat(3,1fr);}",
-      ".ka-grid .ka-btn{white-space:normal;text-align:left;}",
-      ".ka-list .ka-btn{display:block;width:100%;text-align:left;margin-bottom:5px;white-space:normal;}",
-      ".ka-btn .sub{display:block;font-size:11px;color:rgba(255,255,255,0.5);margin-top:2px;}",
-      ".ka-keys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px;}",
-      ".ka-keys .ka-btn{text-align:center;font-size:16px;padding:10px 0;}",
-      ".ka-display{font-size:26px;letter-spacing:3px;color:#fff;text-align:center;padding:8px;border:1px solid rgba(255,255,255,0.15);border-radius:8px;min-height:34px;}",
-      ".ka-chosen{display:flex;align-items:center;gap:8px;padding:8px 4px;border-top:1px solid rgba(255,255,255,0.06);font-size:13px;}",
-      ".ka-chosen .t{flex:1;min-width:0;}",
-      ".ka-chosen .t small{display:block;font-size:11px;color:rgba(255,255,255,0.45);}",
-      ".ka-log{background:rgba(0,0,0,0.35);border-radius:6px;padding:8px;font:11px/1.45 monospace;color:#bfc7d2;white-space:pre-wrap;word-break:break-word;max-height:38vh;overflow-y:auto;margin-top:6px;}",
-      ".ka-status{font-size:14px;color:#fff;margin:8px 2px;}",
-      ".ka-spin{display:inline-block;animation:ka-pulse 1s ease-in-out infinite alternate;margin-right:6px;}",
+      ".ka-status{margin:16px 16px 8px;font-size:15px;}",
+      ".ka-log{margin:8px 16px;padding:10px;border-radius:4px;background:rgba(0,0,0,0.3);font:12px/1.45 monospace;color:#bfc7d2;white-space:pre-wrap;word-break:break-word;max-height:60%;overflow-y:auto;}",
+      ".ka-spin{display:inline-block;margin-right:8px;color:var(--msk-accent,#5f9bea);animation:ka-pulse 1s ease-in-out infinite alternate;}",
       "@keyframes ka-pulse{from{opacity:.3}to{opacity:1}}",
-      ".ka-empty{padding:22px 6px;text-align:center;font-size:13px;color:rgba(255,255,255,0.5);}"
+      ".ka-empty{padding:28px 16px;text-align:center;font-size:15px;color:var(--msk-sub,#b2b2ae);}",
+      ".ka-switch{position:relative;flex:0 0 42px;height:24px;border-radius:12px;background:#777;cursor:pointer;transition:background .2s;}",
+      ".ka-switch::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#e2e1dc url(\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23555555' d='M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'/></svg>\") center/14px no-repeat;transition:left .2s;}",
+      ".ka-switch.on{background:var(--msk-accent,#5f9bea);}",
+      ".ka-switch.on::after{left:20px;background:#e2eae6 url(\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%235f9bea' d='M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'/></svg>\") center/14px no-repeat;}"
     ].join("\n");
     document.head.appendChild(s);
   }
@@ -99,14 +106,14 @@
     var p = el("div"); p.id = "ka-panel";
     var head = el("div"); head.id = "ka-head";
     var t = el("span", null, "Addons"); t.id = "ka-title";
-    var x = el("span", null, "✕"); x.id = "ka-close";
-    head.appendChild(t); head.appendChild(x);
+    var x = el("span"); x.id = "ka-close"; x.title = "Back";
+    head.appendChild(x); head.appendChild(t);
     var b = el("div"); b.id = "ka-body";
     var f = el("div"); f.id = "ka-foot";
     p.appendChild(head); p.appendChild(b); p.appendChild(f);
     bd.appendChild(p);
-    document.body.appendChild(bd);
-    x.addEventListener("click", close);
+    (document.getElementById("left-panel") || document.body).appendChild(bd);
+    x.addEventListener("click", function (e) { e.stopPropagation(); goBack(); });
     bd.addEventListener("click", function (e) { if (e.target === bd) close(); });
     p.addEventListener("click", function (e) { e.stopPropagation(); });
   }
@@ -115,6 +122,15 @@
     buildPopup();
     document.getElementById("ka-backdrop").classList.add("open");
     showList();
+  }
+
+  // The arrow at the top goes back one step; from the list it returns to the PiSondra page.
+  function setBack(fn) { S.back = fn; }
+  function goBack() {
+    if (S.back) { var fn = S.back; S.back = null; fn(); return; }
+    close();
+    var menu = document.getElementById("settings-menu");
+    if (menu) menu.style.display = "block";
   }
 
   function close() {
@@ -149,29 +165,30 @@
       body().appendChild(note("The last " + (d.job.action === "uninstall" ? "removal" : "install") + " (" + d.job.label +
         ") didn't finish. Full log: " + d.job.log, "bad"));
     }
-    d.addons.forEach(function (a) {
-      var row = el("div", "ka-row");
-      var nm = el("div", "ka-name");
-      nm.appendChild(el("div", "n", a.label));
-      var desc = el("div", "d");
-      if (a.installed) desc.appendChild(el("span", "ok", "✔ Installed · "));
-      desc.appendChild(document.createTextNode(a.desc));
-      nm.appendChild(desc);
-      row.appendChild(nm);
-      if (a.installed) {
-        row.appendChild(btn("Remove", "danger", function () {
-          if (d.sudo) removeStep(a); else sudoHelp(a);
+    var groups = [["Installed", d.addons.filter(function (a) { return a.installed; })],
+                  ["Available", d.addons.filter(function (a) { return !a.installed; })]];
+    groups.forEach(function (g) {
+      if (!g[1].length) return;
+      body().appendChild(el("div", "ka-sec", g[0]));
+      g[1].forEach(function (a) {
+        var row = el("div", "ka-row");
+        var nm = el("div", "ka-name");
+        nm.appendChild(el("div", "n", a.label));
+        nm.appendChild(el("div", "d", a.desc));
+        row.appendChild(nm);
+        if (a.installed) {
+          row.appendChild(btn("Remove", "danger", function () {
+            if (d.sudo) removeStep(a); else sudoHelp(a);
+          }));
+        }
+        row.appendChild(btn(a.installed ? "Reinstall" : "Install", "", function () {
+          if (d.sudo) openAddon(a); else sudoHelp(a);
         }));
-      }
-      row.appendChild(btn(a.installed ? "Reinstall" : "Install", a.installed ? "" : "primary", function () {
-        if (d.sudo) openAddon(a); else sudoHelp(a);
-      }));
-      body().appendChild(row);
+        body().appendChild(row);
+      });
     });
-    var info = el("div", "ka-grow",
-      (d.lms ? "Music server: " + d.lms + " · " : "") + d.tabs + " tab" + (d.tabs === 1 ? "" : "s") + " in use");
-    foot().appendChild(info);
-    foot().appendChild(btn("Close", "", close));
+    body().appendChild(el("div", "ka-note",
+      (d.lms ? "Music server: " + d.lms + " · " : "") + d.tabs + " tab" + (d.tabs === 1 ? "" : "s") + " in use"));
   }
 
   // ── when this Pi needs a password for admin tasks ─────────────────────
@@ -185,7 +202,7 @@
       "answers, and answer y to \u201cAllow installing addons from the kiosk screen?\u201d"));
     body().appendChild(el("div", "ka-sec", "Or install this one over SSH"));
     body().appendChild(note("bash ~/pisondra/install-addons.sh"));
-    foot().appendChild(btn("Back", "", showList));
+    setBack(showList);
   }
 
   // ── shared confirm step ───────────────────────────────────────────────
@@ -208,7 +225,7 @@
     body().appendChild(el("div", "ka-intro", a.desc));
     (summary || []).forEach(function (line) { body().appendChild(el("div", "ka-intro", line)); });
     notesFor(a).forEach(function (n) { body().appendChild(note(n[0], n[1])); });
-    foot().appendChild(btn("Back", "", back || showList));
+    setBack(back || showList);
     foot().appendChild(el("div", "ka-grow"));
     foot().appendChild(btn(a.installed ? "Reinstall" : "Install", "primary", function () { runJob("/addons/install", a, answers); }));
   }
@@ -230,7 +247,7 @@
       : "Its Settings item, files and background service are removed. Your other addons and settings stay as they are."));
     (REMOVE_NOTES[a.id] || []).forEach(function (n) { body().appendChild(note(n[0], n[1])); });
     body().appendChild(note("You can install it again at any time."));
-    foot().appendChild(btn("Back", "", showList));
+    setBack(showList);
     foot().appendChild(el("div", "ka-grow"));
     foot().appendChild(btn("Remove", "danger primary", function () { runJob("/addons/uninstall", a, {}); }));
   }
@@ -273,7 +290,7 @@
       g.appendChild(btn(L[1], "", function () { footballTeam(a, L); }));
     });
     body().appendChild(g);
-    foot().appendChild(btn("Back", "", showList));
+    setBack(showList);
   }
 
   function footballTeam(a, L) {
@@ -290,7 +307,7 @@
         });
         body().appendChild(g);
       }
-      foot().appendChild(btn("Back", "", function () { footballLeague(a); }));
+      setBack(function () { footballLeague(a); });
     }).catch(function () { loading("The addons server isn't answering."); });
   }
 
@@ -303,7 +320,10 @@
     nm.appendChild(el("div", "n", "Demo scores"));
     nm.appendChild(el("div", "d", "Made-up matches for trying it out. Leave off to see real scores."));
     row.appendChild(nm);
-    row.appendChild(btn(demo ? "On" : "Off", demo ? "on" : "", function () { footballDemo(a, L, team, !demo); }));
+    var sw = el("span", "ka-switch" + (demo ? " on" : ""));
+    row.style.cursor = "pointer";
+    row.addEventListener("click", function (e) { e.stopPropagation(); footballDemo(a, L, team, !demo); });
+    row.appendChild(sw);
     body().insertBefore(row, body().children[2] || null);
   }
 
@@ -348,7 +368,7 @@
       row.appendChild(btn("✕", "", function () { B.stops.splice(i, 1); busSummary(a); }));
       body().appendChild(row);
     });
-    var add = btn("+ Add a route", "", function () { busKeypad(a, ""); });
+    var add = btn("+ Add a route", "ka-add", function () { busKeypad(a, ""); });
     add.disabled = B.stops.length >= 3;
     body().appendChild(el("div", "ka-sec", B.stops.length >= 3 ? "That's the maximum of three" : ""));
     body().appendChild(add);
@@ -359,7 +379,7 @@
     });
     body().appendChild(g);
     notesFor(a).forEach(function (n) { body().appendChild(note(n[0], n[1])); });
-    foot().appendChild(btn("Back", "", showList));
+    setBack(showList);
     foot().appendChild(el("div", "ka-grow"));
     var go = btn(a.installed ? "Reinstall" : "Install", "primary", function () {
       runJob("/addons/install", a, { stops: B.stops, refresh: B.refresh });
@@ -379,7 +399,7 @@
     });
     keys.appendChild(btn("⌫", "", function () { busKeypad(a, typed.slice(0, -1)); }));
     body().appendChild(keys);
-    foot().appendChild(btn("Back", "", function () { busSummary(a); }));
+    setBack(function () { busSummary(a); });
     foot().appendChild(el("div", "ka-grow"));
     var find = btn("Find route", "primary", function () { busDirection(a, typed); });
     find.disabled = !typed;
@@ -402,7 +422,7 @@
         });
         body().appendChild(list);
       }
-      foot().appendChild(btn("Back", "", function () { busKeypad(a, route); }));
+      setBack(function () { busKeypad(a, route); });
     }).catch(function () { loading("The addons server isn't answering."); });
   }
 
@@ -423,7 +443,7 @@
         });
         body().appendChild(list);
       }
-      foot().appendChild(btn("Back", "", function () { busDirection(a, route); }));
+      setBack(function () { busDirection(a, route); });
     }).catch(function () { loading("The addons server isn't answering."); });
   }
 
@@ -434,7 +454,7 @@
       if (!r.ok) {
         clear(); setTitle(a.label);
         body().appendChild(note(r.msg || "Couldn't start that.", "bad"));
-        foot().appendChild(btn("Back", "", showList));
+        setBack(showList);
         return;
       }
       showProgress();
@@ -487,7 +507,7 @@
         foot().appendChild(btn("Restart now", "primary", function () {
           status.textContent = "Restarting…";
           fetch(CONTROL + "/reboot", { method: "POST" }).catch(function () {
-            status.textContent = "Couldn't restart from here — use Settings ▸ Reboot.";
+            status.textContent = "Couldn't restart from here — use PiSondra ▸ Reboot.";
           });
         }));
       } else {
@@ -498,7 +518,7 @@
     } else if (j.state === "failed") {
       status.textContent = "✖ " + (removing ? "Removing " : "") + j.label + " didn't finish — the last messages are below.";
       foot().appendChild(el("div", "ka-grow", "Full log: " + (j.log || "~/addons/logs")));
-      foot().appendChild(btn("Back", "", showList));
+      setBack(showList);
     } else {
       showList();
     }

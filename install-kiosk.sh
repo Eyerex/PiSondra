@@ -614,7 +614,7 @@ chmod 600 "$ADDON_DIR/addons-manager-config.js"
 
 sudo bash -c "cat > /etc/systemd/system/kiosk-addons.service <<EOF
 [Unit]
-Description=PiSondra addons installer for Settings ▸ Addons (local only)
+Description=PiSondra addons installer for PiSondra ▸ Addons (local only)
 After=network-online.target
 Wants=network-online.target
 
@@ -639,7 +639,7 @@ sudo systemctl restart kiosk-addons.service
 # so this tests what the background service will really get.
 SUDOERS_ADDONS="/etc/sudoers.d/kiosk-addons"
 if sudo -n -k true 2>/dev/null; then
-  echo "✅ Settings ▸ Addons ready (installs addons from the kiosk screen)."
+  echo "✅ PiSondra ▸ Addons ready (installs addons from the kiosk screen)."
 else
   echo ""
   echo "🔐 This Pi asks for your password for admin tasks (new Raspberry Pi OS"
@@ -657,13 +657,13 @@ else
     printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$USER" | sudo tee "$SUDOERS_ADDONS" >/dev/null
     sudo chmod 0440 "$SUDOERS_ADDONS"
     if sudo visudo -cf "$SUDOERS_ADDONS" >/dev/null 2>&1; then
-      echo "✅ Settings ▸ Addons ready (installs addons from the kiosk screen)."
+      echo "✅ PiSondra ▸ Addons ready (installs addons from the kiosk screen)."
     else
       sudo rm -f "$SUDOERS_ADDONS"
       echo "⚠️  Couldn't set that up — install addons over SSH instead."
     fi
   else
-    echo "ℹ️  Kept the password. Settings ▸ Addons will explain how to switch it on later."
+    echo "ℹ️  Kept the password. PiSondra ▸ Addons will explain how to switch it on later."
   fi
 fi
 
@@ -680,6 +680,22 @@ if [ -f "$USER_HOME/kiosk-wrapper.html" ]; then
     | grep -v 'addons/addons-manager' > "$KEEP_SCRIPTS" || true
   grep -E 'class="item" id="settings-' "$USER_HOME/kiosk-wrapper.html" \
     | grep -vE 'id="settings-(fullscreen|addons|reboot|shutdown)"' > "$KEEP_ITEMS" || true
+fi
+
+# PiSondra's menu inside Material Skin: Material's own appSettings option adds an
+# "Application settings" entry to its menu. Tapping it sends a message to this page,
+# which opens the PiSondra menu. Only for Material; any other page keeps the gear.
+FRAME_URL="$SERVER_URL"
+BODY_CLASS=""
+if [[ "${SERVER_URL,,}" == *"/material"* ]]; then
+  BODY_CLASS="menu-in-material"
+  if [[ "$SERVER_URL" != *"appSettings="* ]]; then
+    APP_SETTINGS="appSettings=javascript:parent.postMessage('pisondra:settings','*')"
+    url_main="${SERVER_URL%%#*}"; url_hash=""
+    [[ "$SERVER_URL" == *"#"* ]] && url_hash="#${SERVER_URL#*#}"
+    if [[ "$url_main" == *"?"* ]]; then FRAME_URL="${url_main}&${APP_SETTINGS}${url_hash}"
+    else FRAME_URL="${url_main}?${APP_SETTINGS}${url_hash}"; fi
+  fi
 fi
 
 # kiosk-wrapper.html with updated weather layout and floating Settings overlay (Option A gear icon, Settings text visible)
@@ -745,6 +761,7 @@ html, body {
 /* Left column (iframe) sizing */
 .left {
   width: 37.5vw;
+  flex-shrink: 0;              /* never squeezed by the right-hand column */
   position: relative;
   overflow: visible;
 }
@@ -762,6 +779,7 @@ html, body {
 /* Right column layout */
 .right {
   flex: 1;
+  min-width: 0;                /* a too-wide clock must not push the whole column wider */
   display: flex;
   flex-direction: column;
   gap: var(--inner-gap);
@@ -779,7 +797,8 @@ html, body {
   flex-direction: row;
   justify-content: space-between;
   align-items: stretch;
-  padding: 20px;
+  padding: 6px;
+  gap: 6px;                    /* three framed tiles: clock + date | weather | calendar */
   border-radius: var(--panel-radius);
   box-shadow: var(--panel-shadow);
   background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
@@ -795,11 +814,41 @@ html, body {
   align-items: flex-start;
 
   /* Sizing */
-  flex: 1.2;
+  flex: 1;
+  min-width: 0;
 
   /* Spacing */
-  padding-right: 10px;
+  padding: 0 10px;
 }
+
+/* The three tiles share one frame style */
+.top > .clockbox, .top > .wx-tile, .top > .calendar {
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+/* WEATHER TILE: icon, temperature, one-word condition, today's high / low */
+.wx-tile {
+  flex: 0 0 74px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wx-tile > * { visibility: hidden; }          /* until the first reading arrives */
+.wx-tile.ready > * { visibility: visible; }
+.wx-tile img { width: 44px; height: 44px; object-fit: contain; }
+.wx-temp { font-size: 22px; line-height: 1; color: #5f9bea; font-weight: bold; }
+.wx-cond { font-size: 13px; color: #dfe4ec; }
+/* Rotating extra: a small label over a larger value, fading every 8 s */
+.wx-more { align-self: stretch; height: 34px; margin-top: 2px; transition: opacity 0.6s; }
+.wx-more-label { font-size: 11px; line-height: 14px; color: #9aa1ad; }
+.wx-more-value { font-size: 16px; line-height: 20px; color: #dfe4ec; }
 
 /* CLOCK: large time display */
 .clock {
@@ -807,6 +856,8 @@ html, body {
   font-size: 64px; /* previously 4em */
   font-weight: bold;
   color: #5f9bea;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;   /* every digit the same width: no jiggle each second */
 
   /* Spacing */
   margin-bottom: 8px;
@@ -820,6 +871,8 @@ html, body {
   font-size: 34px; /* previously 2.1em -> rounded */
   font-weight: normal;
   color: #ffffff;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* CALENDAR grid on the right of the top bar */
@@ -830,7 +883,8 @@ html, body {
   gap: 3px;
 
   /* Sizing */
-  flex: 0.8;
+  flex: 0 0 232px;
+  padding: 12px 8px;
 
   /* Typography */
   font-size: 13px; /* previously 0.8em -> rounded */
@@ -1057,28 +1111,168 @@ html, body {
 /* Keep the "Settings" text visible so it reads as part of the toolbar */
 #settings-button span:last-child { display: inline-block; }
 
-/* Dropdown menu — subtle translucent style */
+/* PiSondra settings page, laid out like Material Skin's own settings pages
+   (Interface settings etc.): toolbar with a back arrow, coloured section
+   headings, rows with a title and a grey line underneath, and switches. */
+:root {
+  --msk-page: #27292a;
+  --msk-toolbar: #2b2f30;
+  --msk-line: #3e4243;
+  --msk-divider: #3b3c3d;
+  --msk-popup: #303030;
+  --msk-border: #111111;
+  --msk-text: #edece7;
+  --msk-sub: #b2b2ae;
+  --msk-accent: #5f9bea;      /* same blue as the clock; Material's own follows the album cover */
+  --msk-shadow: 0 1px 6px 1px rgba(0,0,0,0.4);
+  --msk-font: Roboto, "Noto Sans", "DejaVu Sans", sans-serif;
+}
+body.menu-in-material #settings-button { display: none; }
+#settings-overlay { height: 100%; }
 #settings-menu {
   position: absolute;
-  top: calc(var(--settings-top) + 36px);
-  left: var(--settings-left);
-  pointer-events: auto;
-  display: none;
-  min-width: 170px;
-  background: rgba(17,17,17,0.85);
-  border: 1px solid rgba(255,255,255,0.04);
-  border-radius: 8px;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
-  padding: 6px 0;
-  color: #ddd;
-  font-size: 15px; /* previously 0.95rem -> ~15px */
+  inset: 0;
   z-index: 1250;
+  display: none;
+  flex-direction: column;
+  pointer-events: auto;
+  overflow: hidden;
+  border-radius: var(--panel-radius);
+  background: var(--msk-page);
+  color: var(--msk-text);
+  font-family: var(--msk-font);
+  font-size: 15px;
+}
+#settings-menu[style*="block"] { display: flex !important; }
+#settings-menu .menu-bar {
+  flex: 0 0 47px;
+  display: flex;
+  align-items: center;
+  background: var(--msk-toolbar);
+  border-bottom: 1px solid var(--msk-line);
+}
+#settings-menu .menu-back {
+  width: 48px;
+  height: 47px;
+  margin-left: 6px;
+  cursor: pointer;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23edece7' d='M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z'/></svg>") center / 24px no-repeat;
+  -webkit-tap-highlight-color: transparent;
+}
+#settings-menu .menu-heading { margin-left: 10px; font-size: 15px; font-weight: 500; }
+#settings-menu .menu-body { flex: 1; overflow-y: auto; padding-bottom: 12px; }
+#settings-menu .menu-body::-webkit-scrollbar { width: 6px; }
+#settings-menu .menu-body::-webkit-scrollbar-thumb { background: #595d5f; border-radius: 3px; }
+#settings-menu .menu-section {
+  padding: 20px 16px 6px;
+  color: var(--msk-accent);
+  font-size: 15px;
+  font-weight: 500;
 }
 #settings-menu .item {
-  padding: 8px 12px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 74px;
+  padding: 0 16px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#settings-menu .item + .item::before {        /* the grey line between rows */
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 24px;
+  right: 24px;
+  border-top: 1px solid var(--msk-divider);
+}
+#settings-menu .item:active { background: rgba(255,255,255,0.06); }
+#settings-menu .item-text { flex: 1; min-width: 0; }
+#settings-menu .item-sub { margin-top: 4px; font-size: 13px; color: var(--msk-sub); }
+
+/* Material's switch: grey with a cross when off, coloured with a tick when on */
+.msk-switch {
+  position: relative;
+  flex: 0 0 42px;
+  height: 24px;
+  border-radius: 12px;
+  background: #777777;
+  transition: background 0.2s;
+}
+.msk-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #e2e1dc url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23555555' d='M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'/></svg>") center / 14px no-repeat;
+  transition: left 0.2s;
+}
+.left.fullscreen #settings-fullscreen .msk-switch { background: var(--msk-accent); }
+.left.fullscreen #settings-fullscreen .msk-switch::after {
+  left: 20px;
+  background: #e2eae6 url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%235f9bea' d='M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'/></svg>") center / 14px no-repeat;
+}
+
+/* Long press on the clock opens the page too, so stop the press selecting text */
+.clockbox { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* Material-style "are you sure?" box and the short message strip at the bottom */
+.msk-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(33,33,33,0.6);
+  border-radius: inherit;
+}
+.msk-dialog {
+  min-width: 260px;
+  max-width: 80%;
+  background: var(--msk-popup);
+  border: 1px solid var(--msk-border);
+  border-radius: 8px;
+  box-shadow: var(--msk-shadow);
+  color: var(--msk-text);
+  font-family: var(--msk-font);
+}
+.msk-dialog-text { padding: 24px 24px 12px; font-size: 15px; line-height: 1.4; }
+.msk-dialog-btns { display: flex; justify-content: flex-end; gap: 8px; padding: 8px; }
+.msk-dialog-btns button {
+  min-width: 64px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--msk-accent);
+  font: 500 14px var(--msk-font);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   cursor: pointer;
 }
-#settings-menu .item:hover { background: rgba(255,255,255,0.02); color: #fff; }
+.msk-dialog-btns button:active { background: rgba(255,255,255,0.12); }
+.msk-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1300;
+  padding: 14px 24px;
+  border-radius: 8px;
+  background: #323232;
+  opacity: 0.92;
+  color: #fff;
+  font: 15px var(--msk-font);
+  white-space: nowrap;
+  box-shadow: var(--msk-shadow);
+}
+
 
 /* ============================
    FULLSCREEN STATE
@@ -1111,8 +1305,18 @@ html, body {
   .left { width: 45vw; }
 
   .clock {
-    font-size: 35px;
+    font-size: 30px;
   }
+  .clockbox { padding: 0 8px; }
+  .date { font-size: 16px; white-space: nowrap; }   /* 34px wrapped onto three lines here */
+  .wx-tile { flex-basis: 60px; gap: 2px; }
+  .wx-tile img { width: 30px; height: 30px; }
+  .wx-temp { font-size: 16px; }
+  .wx-cond { font-size: 11px; }
+  .wx-more { height: 28px; }
+  .wx-more-label { font-size: 10px; line-height: 12px; }
+  .wx-more-value { font-size: 13px; line-height: 16px; }
+  .calendar { flex-basis: 178px; font-size: 11px; padding: 6px 4px; }
 
   #icon {
     width: 72px;
@@ -1180,12 +1384,36 @@ html, body {
     if (now.getDate() !== calendarDay && document.getElementById('calendar')) {
       calendarDay = now.getDate();
       buildCalendar();          // a new day: move the highlight (and the month)
+      const dateNow = document.getElementById('date');
+      if (dateNow) dateNow.textContent = now.toLocaleDateString([], {weekday:'short', year:'numeric', month:'short', day:'numeric'});
+      fitClockAndDate();        // a new date can be a little wider ("Wed", "Sept")
     }
     const clockEl = document.getElementById('clock');
     const dateEl = document.getElementById('date');
     if (clockEl) clockEl.textContent = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
     if (dateEl) dateEl.textContent = now.toLocaleDateString([], {weekday:'short', year:'numeric', month:'short', day:'numeric'});
   }
+
+  // Shrink the clock and date just enough to fit their tile. Fonts differ
+  // between Pis, and a wider one would otherwise spill out of the tile.
+  // Runs at start-up, when fonts finish loading, on a new day and on resize
+  // (not every second: with equal-width digits the time never changes width).
+  function fitOne(el) {
+    if (!el || !el.parentElement) return;
+    el.style.fontSize = '';                       // back to the stylesheet size
+    const box = el.parentElement, cs = getComputedStyle(box);
+    const room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (room > 0 && el.scrollWidth > room && size > 12) {
+      size -= 1;
+      el.style.fontSize = size + 'px';
+    }
+  }
+  function fitClockAndDate() {
+    fitOne(document.getElementById('clock'));
+    fitOne(document.getElementById('date'));
+  }
+  window.addEventListener('resize', fitClockAndDate);
   setInterval(updateClock, 1000);
 
   function buildCalendar() {
@@ -1234,6 +1462,56 @@ html, body {
     return w.icon || null;
   }
 
+  // Weather tile bottom line: these take turns, every 8 s, fading between them.
+  // Any that aren't available (yet) are skipped.
+  const wxLines = { hilo: null, rain: null, feels: null, wind: null, sun: null };   // each [label, value]
+  const WX_ORDER = ['hilo', 'rain', 'feels', 'wind', 'sun'];
+  let wxIdx = -1;
+  function rotateWx(immediate) {
+    const el = document.getElementById('wx-more');
+    const lab = document.getElementById('wx-more-label'), val = document.getElementById('wx-more-value');
+    if (!el || !lab || !val) return;
+    let next = -1;
+    for (let k = 1; k <= WX_ORDER.length; k++) {
+      const j = (wxIdx + k) % WX_ORDER.length;
+      if (wxLines[WX_ORDER[j]]) { next = j; break; }
+    }
+    if (next < 0) { lab.textContent = ''; val.textContent = ''; return; }
+    wxIdx = next;
+    const put = function () {
+      const item = wxLines[WX_ORDER[wxIdx]];
+      lab.textContent = item[0]; val.textContent = item[1];
+      fitOne(lab); fitOne(val);
+      el.style.opacity = 1;
+    };
+    if (immediate) { put(); return; }
+    el.style.opacity = 0;
+    setTimeout(put, 600);
+  }
+  function hhmm(unixSeconds) {
+    return new Date(unixSeconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // One short word for the top-bar tile, from OpenWeather's condition id.
+  function conditionWord(w) {
+    const id = w && w.id;
+    if (!id) return '';
+    if (id === 781) return 'Tornado';
+    if (id >= 200 && id < 300) return 'Storm';
+    if (id >= 300 && id < 400) return 'Drizzle';
+    if (id === 511) return 'Sleet';
+    if (id >= 500 && id < 600) return 'Rain';
+    if (id >= 611 && id <= 616) return 'Sleet';
+    if (id >= 600 && id < 700) return 'Snow';
+    if (id === 741) return 'Fog';
+    if (id === 721) return 'Haze';
+    if (id === 771) return 'Squalls';
+    if (id >= 700 && id < 800) return 'Mist';
+    if (id === 800) return 'Clear';
+    if (id === 801 || id === 802) return 'Fair';
+    return 'Cloudy';
+  }
+
   function safeText(id, text) {
     const el = document.getElementById(id);
     if (el) el.textContent = text ?? '';
@@ -1266,6 +1544,27 @@ setImgWithFallback(
 
 
 
+      // Top-bar weather tile: icon, temperature and condition (high/low below).
+      try {
+        const w0 = data.weather && data.weather[0];
+        setImgWithFallback(document.getElementById('wx-icon'), iconName(w0) ? ICON_BASE + iconName(w0) + '.png' : null);
+        safeText('wx-temp', data.main && typeof data.main.temp === 'number' ? Math.round(data.main.temp) + '°C' : '');
+        safeText('wx-cond', conditionWord(w0));
+        const m = data.main || {}, wind = data.wind || {}, sys = data.sys || {};
+        wxLines.feels = typeof m.feels_like === 'number' ? ['Feels like', Math.round(m.feels_like) + '°'] : null;
+        wxLines.wind = typeof wind.speed === 'number' ? ['Wind', Math.round(wind.speed * 2.23694) + ' mph'] : null;  // m/s to mph
+        if (typeof sys.sunrise === 'number' && typeof sys.sunset === 'number') {
+          const nowS = Date.now() / 1000;
+          if (nowS < sys.sunrise) wxLines.sun = ['Sunrise', hhmm(sys.sunrise)];
+          else if (nowS < sys.sunset) wxLines.sun = ['Sunset', hhmm(sys.sunset)];
+          else wxLines.sun = ['Sunrise', hhmm(sys.sunrise + 86400)];   // tomorrow's, near enough
+        } else {
+          wxLines.sun = null;
+        }
+        const tile = document.getElementById('wx-tile');
+        if (tile) tile.classList.add('ready');
+      } catch (e) { /* the main panel still shows the weather */ }
+
       try {
         const now = new Date();
         const weekday = now.toLocaleDateString(undefined,{weekday:'short'});
@@ -1282,6 +1581,34 @@ setImgWithFallback(
         'https://api.openweathermap.org/data/2.5/forecast?q=' + encodeURIComponent(cityInput) + '&units=metric&appid=' + apiKey;
 
       const forecast = await fetch(urlForecast).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+
+      // Top-bar tile: today's high / low from the rest of today's forecast plus
+      // the current reading (OpenWeather's own "max/min" is a spread across
+      // nearby stations right now, not the day's range). From early evening,
+      // when fewer than two forecast slots are left for today, show tomorrow's.
+      try {
+        const dayKey = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+        const nowD = new Date();
+        const todayK = dayKey(nowD);
+        const tomorrowK = dayKey(new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate() + 1));
+        const temps = k => (forecast.list || [])
+          .filter(it => typeof it.dt === 'number' && dayKey(new Date(it.dt * 1000)) === k)
+          .map(it => (it.main && typeof it.main.temp === 'number') ? it.main.temp : null)
+          .filter(t => t !== null);
+        let t = temps(todayK), hilo = null;
+        const range = a => Math.round(Math.max.apply(null, a)) + '° / ' + Math.round(Math.min.apply(null, a)) + '°';
+        if (t.length >= 2) {                     // enough of today left for a real range
+          if (data.main && typeof data.main.temp === 'number') t.push(data.main.temp);
+          hilo = ['High / low', range(t)];
+        } else {
+          t = temps(tomorrowK);
+          if (t.length) hilo = ['Tomorrow', range(t)];
+        }
+        wxLines.hilo = hilo;
+        const next3h = (forecast.list || [])[0];
+        wxLines.rain = next3h && typeof next3h.pop === 'number' ? ['Rain chance', Math.round(next3h.pop * 100) + '%'] : null;
+        if (wxIdx < 0) rotateWx(true);           // first reading: show a line straight away
+      } catch (e) { wxLines.hilo = null; wxLines.rain = null; }
 
       const forecastDiv = document.getElementById('forecast');
       if (forecastDiv) {
@@ -1366,6 +1693,8 @@ setImgWithFallback(
       console.error('loadWeather error', err);
       safeText('city', 'Weather unavailable');
       safeText('today-summary', '');
+      const tileErr = document.getElementById('wx-tile');
+      if (tileErr) tileErr.classList.remove('ready');
       const forecastDiv = document.getElementById('forecast');
       if (forecastDiv) forecastDiv.innerHTML = '';
     }
@@ -1383,17 +1712,28 @@ setImgWithFallback(
     const rebootItem = document.getElementById('settings-reboot');
     const shutdownItem = document.getElementById('settings-shutdown');
 
-    // Initialize menu text based on current state
-    function updateFsText() {
-      if (!fsItem) return;
-      if (leftPanel.classList.contains('fullscreen')) {
-        fsItem.textContent = 'Exit Fullscreen';
-      } else {
-        fsItem.textContent = 'Fullscreen';
-      }
-    }
+    // The Fullscreen switch follows the panel's class through CSS; nothing to update here
+    function updateFsText() {}
 
-    updateFsText();
+    // Rows added by addons are plain text: give them the same title/subtitle layout
+    // keyed without the settings- prefix so addon installers' checks for their own row aren't fooled
+    const ADDON_SUBS = { bluetooth: 'Connect a speaker or headphones.' };
+    menu.querySelectorAll('.item').forEach(function (it) {
+      if (it.querySelector('.item-title')) return;
+      const text = document.createElement('div'); text.className = 'item-text';
+      const title = document.createElement('div'); title.className = 'item-title';
+      title.textContent = it.textContent.trim();
+      text.appendChild(title);
+      const subText = ADDON_SUBS[it.id.replace('settings-', '')];
+      if (subText) { const sub = document.createElement('div'); sub.className = 'item-sub'; sub.textContent = subText; text.appendChild(sub); }
+      it.textContent = '';
+      it.appendChild(text);
+    });
+
+    // Taps inside the page don't close it; the back arrow does
+    menu.addEventListener('click', function (e) { e.stopPropagation(); });
+    const backBtn = document.getElementById('settings-back');
+    if (backBtn) backBtn.addEventListener('click', function () { menu.style.display = 'none'; });
 
     // Toggle menu
     btn.addEventListener('click', function(e) {
@@ -1409,8 +1749,7 @@ setImgWithFallback(
     // Fullscreen item behavior
     if (fsItem) {
       fsItem.addEventListener('click', function(e) {
-        e.stopPropagation();
-        menu.style.display = 'none';
+        e.stopPropagation();          // a switch: the page stays open so you see it flip
         if (leftPanel.classList.contains('fullscreen')) {
           leftPanel.classList.remove('fullscreen');
         } else {
@@ -1420,41 +1759,90 @@ setImgWithFallback(
       });
     }
 
-    // Reboot item behavior
-    if (rebootItem) {
-      rebootItem.addEventListener('click', function(e) {
-        e.stopPropagation();
-        menu.style.display = 'none';
-        if (!confirm('Reboot the device now?')) return;
-        // POST to local control server
-        fetch('http://127.0.0.1:8765/reboot', { method: 'POST', mode: 'cors' })
-          .then(resp => {
-            if (!resp.ok) throw new Error('Request failed');
-            alert('Reboot command sent');
-          })
-          .catch(err => {
-            console.error('Reboot error', err);
-            alert('Failed to send reboot command');
-          });
+    // Material-style "are you sure?" box. Resolves true when the second button is tapped.
+    function mskConfirm(text, okLabel) {
+      return new Promise(function (resolve) {
+        const scrim = document.createElement('div');
+        scrim.className = 'msk-scrim';
+        const box = document.createElement('div');
+        box.className = 'msk-dialog';
+        const msg = document.createElement('div');
+        msg.className = 'msk-dialog-text';
+        msg.textContent = text;
+        const btns = document.createElement('div');
+        btns.className = 'msk-dialog-btns';
+        const cancel = document.createElement('button');
+        cancel.textContent = 'Cancel';
+        const ok = document.createElement('button');
+        ok.textContent = okLabel;
+        btns.appendChild(cancel); btns.appendChild(ok);
+        box.appendChild(msg); box.appendChild(btns); scrim.appendChild(box);
+        const done = function (answer) { scrim.remove(); resolve(answer); };
+        scrim.addEventListener('click', function (e) { e.stopPropagation(); if (e.target === scrim) done(false); });
+        cancel.addEventListener('click', function () { done(false); });
+        ok.addEventListener('click', function () { done(true); });
+        leftPanel.appendChild(scrim);
       });
     }
 
-    // Shutdown item behavior
-    if (shutdownItem) {
-      shutdownItem.addEventListener('click', function(e) {
+    // Short message strip at the bottom, like Material's
+    let toastTimer = null;
+    function mskToast(text) {
+      let t = document.getElementById('msk-toast');
+      if (!t) { t = document.createElement('div'); t.id = 'msk-toast'; t.className = 'msk-toast'; leftPanel.appendChild(t); }
+      t.textContent = text;
+      t.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { t.style.display = 'none'; }, 4000);
+    }
+
+    function powerAction(item, question, okLabel, path, sentText) {
+      if (!item) return;
+      item.addEventListener('click', function (e) {
         e.stopPropagation();
         menu.style.display = 'none';
-        if (!confirm('Shutdown the device now?')) return;
-        fetch('http://127.0.0.1:8765/shutdown', { method: 'POST', mode: 'cors' })
-          .then(resp => {
-            if (!resp.ok) throw new Error('Request failed');
-            alert('Shutdown command sent');
-          })
-          .catch(err => {
-            console.error('Shutdown error', err);
-            alert('Failed to send shutdown command');
-          });
+        mskConfirm(question, okLabel).then(function (yes) {
+          if (!yes) return;
+          fetch('http://127.0.0.1:8765/' + path, { method: 'POST', mode: 'cors' })
+            .then(function (resp) {
+              if (!resp.ok) throw new Error('Request failed');
+              mskToast(sentText);
+            })
+            .catch(function (err) {
+              console.error(path + ' error', err);
+              mskToast("Couldn't send that to the Pi");
+            });
+        });
       });
+    }
+    powerAction(rebootItem, 'Reboot the Pi now?', 'Reboot', 'reboot', 'Rebooting…');
+    powerAction(shutdownItem, 'Shut down the Pi now?', 'Shut down', 'shutdown', 'Shutting down…');
+
+    function openMenu() {
+      updateFsText();
+      menu.style.display = 'block';
+    }
+
+    // Material's "Application settings" entry sends this message
+    const frame = document.getElementById('left-iframe');
+    window.addEventListener('message', function (e) {
+      if (frame && e.source === frame.contentWindow && e.data === 'pisondra:settings') openMenu();
+    });
+
+    // Backup way in: hold a finger on the clock for about a second.
+    // Works even when the LMS server or Material isn't showing.
+    const clockBox = document.querySelector('.clockbox');
+    if (clockBox) {
+      let holdTimer = null, held = false;
+      const cancel = function () { clearTimeout(holdTimer); holdTimer = null; };
+      clockBox.addEventListener('pointerdown', function () {
+        held = false; cancel();
+        holdTimer = setTimeout(function () { held = true; openMenu(); }, 900);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { clockBox.addEventListener(ev, cancel); });
+      // the tap that ends a long press mustn't close the menu straight away
+      clockBox.addEventListener('click', function (e) { if (held) { e.stopPropagation(); held = false; } });
+      clockBox.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     }
 
     // Also update text if something else toggles fullscreen class externally
@@ -1464,9 +1852,14 @@ setImgWithFallback(
 
 window.onload = () => {
   updateClock();
+  fitClockAndDate();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitClockAndDate);
   buildCalendar();
   loadWeather();
   initSettingsOverlay();
+
+  // Weather tile: the bottom line takes turns every 8 seconds.
+  setInterval(function () { rotateWx(false); }, 8000);
 
   // Rebuild calendar shortly after load to catch timezone sync
   setTimeout(buildCalendar, 5000);
@@ -1475,9 +1868,9 @@ window.onload = () => {
   setInterval(loadWeather, 300000);
 </script>
 </head>
-<body>
+<body class="$BODY_CLASS">
   <div class="panel left" id="left-panel">
-    <iframe class="left-iframe" src="$SERVER_URL" sandbox="allow-same-origin allow-scripts allow-forms allow-popups"></iframe>
+    <iframe id="left-iframe" class="left-iframe" src="$FRAME_URL" sandbox="allow-same-origin allow-scripts allow-forms allow-popups"></iframe>
 
     <!-- Floating Settings overlay (appears to be part of Material Skin) -->
     <div id="settings-overlay" aria-hidden="false">
@@ -1485,12 +1878,21 @@ window.onload = () => {
         <span class="gear" aria-hidden="true"></span>
         <span>Settings</span>
       </div>
-      <div id="settings-menu" role="menu" aria-label="Settings menu">
-        <div class="item" id="settings-fullscreen" role="menuitem">Fullscreen</div>
-        <div class="item" id="settings-addons" role="menuitem">Addons</div>
-        <div class="item" id="settings-reboot" role="menuitem">Reboot</div>
-        <div class="item" id="settings-shutdown" role="menuitem">Shutdown</div>
+      <div id="settings-menu" role="menu" aria-label="PiSondra settings">
+        <div class="menu-bar">
+          <div class="menu-back" id="settings-back" role="button" title="Back"></div>
+          <div class="menu-heading">PiSondra</div>
+        </div>
+        <div class="menu-body">
+          <div class="menu-section">Screen</div>
+        <div class="item" id="settings-fullscreen" role="menuitem"><div class="item-text"><div class="item-title">Fullscreen</div><div class="item-sub">Let Material fill the whole screen.</div></div><span class="msk-switch"></span></div>
+          <div class="menu-section">Addons</div>
+        <div class="item" id="settings-addons" role="menuitem"><div class="item-text"><div class="item-title">Addons</div><div class="item-sub">Install, reinstall or remove addons.</div></div></div>
         <!-- future items can be added here -->
+          <div class="menu-section">Power</div>
+        <div class="item" id="settings-reboot" role="menuitem"><div class="item-text"><div class="item-title">Reboot</div><div class="item-sub">Restart the Pi.</div></div></div>
+        <div class="item" id="settings-shutdown" role="menuitem"><div class="item-text"><div class="item-title">Shutdown</div><div class="item-sub">Turn the Pi off safely.</div></div></div>
+        </div>
       </div>
     </div>
   </div>
@@ -1500,6 +1902,15 @@ window.onload = () => {
       <div class="clockbox">
         <div id="clock" class="clock"></div>
         <div id="date" class="date"></div>
+      </div>
+      <div id="wx-tile" class="wx-tile">
+        <img id="wx-icon" alt="">
+        <div id="wx-temp" class="wx-temp"></div>
+        <div id="wx-cond" class="wx-cond"></div>
+        <div id="wx-more" class="wx-more">
+          <div id="wx-more-label" class="wx-more-label"></div>
+          <div id="wx-more-value" class="wx-more-value"></div>
+        </div>
       </div>
       <div id="calendar" class="calendar"></div>
     </div>
@@ -1659,7 +2070,12 @@ echo "   Player:         $PLAYER_NAME, on $AUDIO_DEVICE — $QUALITY_NAME"
 echo "   Music server:   $LMS_HOST:$LMS_PORT"
 echo "   Kiosk shows:    $SERVER_URL"
 echo "   At power-on:    logs in as '$USER' and opens the kiosk by itself"
-echo "   Addons:         Settings ▸ Addons on the screen, or bash ~/pisondra/install-addons.sh"
+if [ -n "$BODY_CLASS" ]; then
+  echo "   PiSondra menu:  Material's menu ▸ Application settings (or hold a finger on the clock)"
+else
+  echo "   PiSondra menu:  the Settings button at the top left (or hold a finger on the clock)"
+fi
+echo "   Addons:         PiSondra menu ▸ Addons, or bash ~/pisondra/install-addons.sh"
 echo "   Your answers:   saved — run this again to change any of them"
 echo "   (Squeezelite options: $AUDIO_OPTS · MAC $RAND_MAC)"
 echo ""

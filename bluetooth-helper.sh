@@ -869,69 +869,78 @@ fi
 ###############################################
 # SETTINGS MENU ITEM  (idempotent)
 ###############################################
-if ! grep -q 'settings-bluetooth' "$KIOSK_HTML"; then
+if ! grep -q 'id="settings-bluetooth"' "$KIOSK_HTML"; then
   if grep -q 'future items can be added here' "$KIOSK_HTML"; then
     sed -i 's|<!-- future items can be added here -->|<div class="item" id="settings-bluetooth" role="menuitem">Bluetooth</div>\n        <!-- future items can be added here -->|' "$KIOSK_HTML"
   else
     sed -i 's|<div class="item" id="settings-shutdown" role="menuitem">Shutdown</div>|&\n        <div class="item" id="settings-bluetooth" role="menuitem">Bluetooth</div>|' "$KIOSK_HTML"
   fi
-  echo "✅ Added Bluetooth item to the Settings menu"
+  echo "✅ Added Bluetooth to the PiSondra page"
 else
-  echo "✅ Settings menu already has a Bluetooth item"
+  echo "✅ PiSondra page already has Bluetooth"
 fi
 
 ###############################################
 # WRITE addons/bluetooth-addon.js  (the popup)
 ###############################################
 cat <<'JSEOF' > "$ADDON_DIR/bluetooth-addon.js"
-// ── Bluetooth connection popup ────────────────────────────────────────
-// Opens from Settings ▸ Bluetooth. Talks to the local bt-control server
-// (127.0.0.1:8766). Styled to match the settings menu / spectrum addon.
+// ── Bluetooth page ────────────────────────────────────────────────────
+// Opens from PiSondra ▸ Bluetooth. Talks to the local bt-control server
+// (127.0.0.1:8766). Laid out like Material Skin's settings pages, over the
+// Material side of the screen, same as the PiSondra and Addons pages.
 (function () {
   "use strict";
   var SVC = "http://127.0.0.1:8766";
   var polling = null, scanEndsAt = 0, busyMac = null;
+
+  var BACK = "url(\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23edece7' d='M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z'/></svg>\")";
 
   function injectStyles() {
     if (document.getElementById("bt-style")) return;
     var s = document.createElement("style");
     s.id = "bt-style";
     s.textContent = [
-      "#bt-backdrop{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.45);z-index:2000;display:none;}",
+      "#bt-backdrop{position:fixed;inset:0;z-index:1260;display:none;}",
+      "#left-panel > #bt-backdrop{position:absolute;}",
       "#bt-backdrop.open{display:block;}",
-      "#bt-panel{position:absolute;top:12%;left:50%;transform:translateX(-50%);width:min(440px,92vw);max-height:76vh;display:flex;flex-direction:column;background:rgba(17,17,17,0.94);border:1px solid rgba(255,255,255,0.08);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,0.55);color:#ddd;font-family:sans-serif;overflow:hidden;}",
-      "#bt-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px 14px;font-size:16px;color:#fff;}",
-      "#bt-close{cursor:pointer;color:rgba(255,255,255,0.5);font-size:16px;padding:2px 8px;border-radius:6px;}",
-      "#bt-close:hover{background:rgba(255,255,255,0.07);color:#fff;}",
-      "#bt-sub{padding:0 14px 8px 14px;font-size:12px;color:rgba(255,255,255,0.45);}",
-      "#bt-list{overflow-y:auto;padding:0 10px;flex:1;}",
-      ".bt-row{display:flex;align-items:center;gap:10px;padding:9px 6px;border-top:1px solid rgba(255,255,255,0.06);}",
-      ".bt-dot{width:9px;height:9px;border-radius:50%;flex:none;background:rgba(255,255,255,0.18);}",
-      ".bt-dot.paired{background:transparent;border:2px solid rgba(255,255,255,0.45);width:7px;height:7px;}",
-      ".bt-dot.connected{background:#6fdc8c;border:none;width:9px;height:9px;}",
-      ".bt-name{flex:1;min-width:0;}",
-      ".bt-name .n{font-size:14px;color:#eee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
-      ".bt-name .m{font-size:10px;color:rgba(255,255,255,0.35);letter-spacing:0.5px;}",
-      ".bt-tag{font-size:10px;color:#5ba3ff;border:1px solid rgba(91,163,255,0.5);border-radius:4px;padding:1px 5px;flex:none;}",
-      ".bt-btn{background:rgba(255,255,255,0.07);color:#dfe7f2;border:1px solid rgba(255,255,255,0.15);border-radius:6px;font-family:sans-serif;font-size:12px;padding:6px 10px;cursor:pointer;white-space:nowrap;}",
-      ".bt-btn:hover{background:#2a5fa0;color:#fff;border-color:#5ba3ff;}",
-      ".bt-btn:disabled{opacity:0.45;cursor:default;}",
-      ".bt-btn.forget{padding:6px 8px;color:rgba(255,255,255,0.5);}",
-      ".bt-btn.forget:hover{background:rgba(180,60,60,0.35);border-color:rgba(220,90,90,0.7);color:#fff;}",
-      "#bt-foot{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid rgba(255,255,255,0.08);}",
-      "#bt-scan{flex:none;}",
-      "#bt-msg{flex:1;font-size:12px;color:rgba(255,255,255,0.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
-      "#bt-empty{padding:18px 6px;text-align:center;font-size:13px;color:rgba(255,255,255,0.4);}",
-      ".bt-sec{padding:10px 6px 4px 6px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,0.35);}",
-      ".bt-out{display:flex;align-items:center;gap:10px;padding:9px 6px;border-top:1px solid rgba(255,255,255,0.06);cursor:pointer;}",
-      ".bt-out:hover{background:rgba(255,255,255,0.03);}",
-      ".bt-out .tick{width:16px;flex:none;color:#6fdc8c;font-size:13px;}",
-      ".bt-out .on{font-size:14px;color:#eee;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
-      ".bt-out.sel .on{color:#fff;}",
+      "#bt-panel{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;border-radius:var(--panel-radius,12px);background:var(--msk-page,#27292a);color:var(--msk-text,#edece7);font-family:var(--msk-font,Roboto,sans-serif);font-size:15px;}",
+      "#bt-head{flex:0 0 47px;display:flex;align-items:center;background:var(--msk-toolbar,#2b2f30);border-bottom:1px solid var(--msk-line,#3e4243);}",
+      "#bt-close{width:48px;height:47px;margin-left:6px;cursor:pointer;background:" + BACK + " center/24px no-repeat;-webkit-tap-highlight-color:transparent;}",
+      "#bt-title{margin-left:10px;font-size:15px;font-weight:500;}",
+      "#bt-sub{margin-left:auto;padding-right:16px;font-size:13px;color:var(--msk-sub,#b2b2ae);white-space:nowrap;}",
+      "#bt-list{flex:1;overflow-y:auto;padding-bottom:12px;}",
+      "#bt-list::-webkit-scrollbar{width:6px;}#bt-list::-webkit-scrollbar-thumb{background:#595d5f;border-radius:3px;}",
+      ".bt-sec{padding:20px 16px 6px;color:var(--msk-accent,#5f9bea);font-size:15px;font-weight:500;}",
+      // rows with a grey line between them
+      ".bt-row,.bt-out{position:relative;display:flex;align-items:center;gap:12px;padding:0 16px;}",
+      ".bt-row{min-height:74px;}",
+      ".bt-out{min-height:56px;cursor:pointer;-webkit-tap-highlight-color:transparent;}",
+      ".bt-row + .bt-row::before,.bt-out + .bt-out::before{content:'';position:absolute;top:0;left:24px;right:24px;border-top:1px solid var(--msk-divider,#3b3c3d);}",
+      ".bt-out:active{background:rgba(255,255,255,0.06);}",
       ".bt-out.off{opacity:0.4;cursor:default;}",
-      "#bt-offer{padding:10px 12px;margin:8px 6px;border:1px solid rgba(91,163,255,0.5);border-radius:8px;background:rgba(42,95,160,0.18);}",
-      "#bt-offer p{margin:0 0 8px 0;font-size:13px;color:#eee;}",
-      "#bt-offer .row{display:flex;gap:8px;}"
+      // Material radio button: ring, filled in colour when chosen
+      ".bt-radio{flex:0 0 20px;height:20px;box-sizing:border-box;border-radius:50%;border:2px solid var(--msk-sub,#b2b2ae);position:relative;margin-right:8px;}",
+      ".bt-out.sel .bt-radio{border-color:var(--msk-accent,#5f9bea);}",
+      ".bt-out.sel .bt-radio::after{content:'';position:absolute;inset:3px;border-radius:50%;background:var(--msk-accent,#5f9bea);}",
+      ".bt-out .on{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      ".bt-name{flex:1;min-width:0;}",
+      ".bt-name .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      ".bt-name .m{margin-top:4px;font-size:13px;color:var(--msk-sub,#b2b2ae);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      ".bt-name .m .c{color:var(--msk-accent,#5f9bea);}",
+      // Material text buttons
+      ".bt-btn{min-width:0;height:36px;padding:0 8px;border:0;border-radius:4px;background:transparent;color:var(--msk-accent,#5f9bea);font:500 14px var(--msk-font,Roboto,sans-serif);text-transform:uppercase;letter-spacing:0.04em;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;}",
+      ".bt-btn:active{background:rgba(255,255,255,0.12);}",
+      ".bt-btn:disabled{opacity:0.35;cursor:default;background:transparent;}",
+      ".bt-btn.forget{color:var(--msk-sub,#b2b2ae);}",
+      "#bt-foot{display:flex;align-items:center;gap:8px;padding:8px;border-top:1px solid var(--msk-line,#3e4243);}",
+      "#bt-scan{padding:0 12px;}",
+      "#bt-msg{flex:1;padding-left:8px;font-size:13px;color:var(--msk-sub,#b2b2ae);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      "#bt-empty{padding:16px;font-size:13px;line-height:1.45;color:var(--msk-sub,#b2b2ae);}",
+      // fallback look for the question box if the kiosk page doesn't have Material's styles
+      "#bt-panel .msk-scrim{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(33,33,33,0.6);}",
+      "#bt-panel .msk-dialog{min-width:260px;max-width:85%;background:var(--msk-popup,#303030);border:1px solid var(--msk-border,#111);border-radius:8px;box-shadow:0 1px 6px 1px rgba(0,0,0,0.4);}",
+      "#bt-panel .msk-dialog-text{padding:24px 24px 12px;line-height:1.4;}",
+      "#bt-panel .msk-dialog-btns{display:flex;justify-content:flex-end;gap:8px;padding:8px;}"
     ].join("\n");
     document.head.appendChild(s);
   }
@@ -949,23 +958,48 @@ cat <<'JSEOF' > "$ADDON_DIR/bluetooth-addon.js"
     var bd = el("div"); bd.id = "bt-backdrop";
     var p = el("div"); p.id = "bt-panel";
     var head = el("div"); head.id = "bt-head";
-    head.appendChild(el("span", null, "Bluetooth"));
-    var x = el("span", null, "\u2715"); x.id = "bt-close";
-    head.appendChild(x);
-    var sub = el("div"); sub.id = "bt-sub"; sub.textContent = "Checking…";
+    var x = el("span"); x.id = "bt-close"; x.title = "Back";
+    var t = el("span", null, "Bluetooth"); t.id = "bt-title";
+    var sub = el("span"); sub.id = "bt-sub"; sub.textContent = "Checking…";
+    head.appendChild(x); head.appendChild(t); head.appendChild(sub);
     var list = el("div"); list.id = "bt-list";
     var foot = el("div"); foot.id = "bt-foot";
-    var scan = el("button", "bt-btn", "Scan for devices"); scan.id = "bt-scan";
     var msg = el("div"); msg.id = "bt-msg";
-    foot.appendChild(scan); foot.appendChild(msg);
-    p.appendChild(head); p.appendChild(sub); p.appendChild(list); p.appendChild(foot);
+    var scan = el("button", "bt-btn", "Scan for devices"); scan.id = "bt-scan";
+    foot.appendChild(msg); foot.appendChild(scan);
+    p.appendChild(head); p.appendChild(list); p.appendChild(foot);
     bd.appendChild(p);
-    document.body.appendChild(bd);
+    (document.getElementById("left-panel") || document.body).appendChild(bd);
 
-    x.addEventListener("click", close);
-    bd.addEventListener("click", function (e) { if (e.target === bd) close(); });
+    // the arrow goes back to the PiSondra page
+    x.addEventListener("click", function (e) {
+      e.stopPropagation();
+      close();
+      var menu = document.getElementById("settings-menu");
+      if (menu) menu.style.display = "block";
+    });
     p.addEventListener("click", function (e) { e.stopPropagation(); });
     scan.addEventListener("click", startScan);
+  }
+
+  // Material-style question box inside the page. Resolves true for the second button.
+  function ask(text, noLabel, yesLabel) {
+    return new Promise(function (resolve) {
+      var panel = document.getElementById("bt-panel");
+      var scrim = el("div", "msk-scrim");
+      var box = el("div", "msk-dialog");
+      box.appendChild(el("div", "msk-dialog-text", text));
+      var btns = el("div", "msk-dialog-btns");
+      var no = el("button", "bt-btn", noLabel);
+      var yes = el("button", "bt-btn", yesLabel);
+      btns.appendChild(no); btns.appendChild(yes);
+      box.appendChild(btns); scrim.appendChild(box);
+      var done = function (v) { scrim.remove(); resolve(v); };
+      scrim.addEventListener("click", function (e) { e.stopPropagation(); if (e.target === scrim) done(false); });
+      no.addEventListener("click", function () { done(false); });
+      yes.addEventListener("click", function () { done(true); });
+      panel.appendChild(scrim);
+    });
   }
 
   function setMsg(t) {
@@ -978,7 +1012,7 @@ cat <<'JSEOF' > "$ADDON_DIR/bluetooth-addon.js"
     document.getElementById("bt-backdrop").classList.add("open");
     setMsg("");
     refresh();
-    polling = setInterval(refresh, 5000);
+    if (!polling) polling = setInterval(refresh, 5000);
   }
 
   function close() {
@@ -1003,15 +1037,19 @@ cat <<'JSEOF' > "$ADDON_DIR/bluetooth-addon.js"
     }, 2000);
   }
 
+  function post(path, body) {
+    return fetch(SVC + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json(); });
+  }
+
   function act(path, mac, pending) {
     busyMac = mac;
     setMsg(pending);
     render(lastStatus); // repaint so the row shows its busy state
-    fetch(SVC + path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mac: mac })
-    }).then(function (r) { return r.json(); })
+    post(path, { mac: mac })
       .then(function (j) {
         var m = j.msg || "";
         // Connected, but audio hasn't moved — ask before switching.
@@ -1028,42 +1066,27 @@ cat <<'JSEOF' > "$ADDON_DIR/bluetooth-addon.js"
 
   var lastStatus = null;
 
+  function setOutput(id) {
+    setMsg("Switching output…");
+    post("/bt/output", { id: id })
+      .then(function (j) { setMsg(j.msg || ""); })
+      .catch(function () { setMsg("Control server not reachable"); })
+      .then(refresh);
+  }
+
   // After a successful connect, ask whether to move audio to the speaker.
   function offerSwitch(name) {
-    var panel = document.getElementById("bt-panel");
-    var old = document.getElementById("bt-offer");
-    if (old) old.remove();
-    var box = el("div"); box.id = "bt-offer";
-    var p = el("p", null, "Connected to " + name + ". Play audio through it?");
-    var row = el("div", "row");
-    var yes = el("button", "bt-btn", "Switch audio here");
-    var no = el("button", "bt-btn", "Keep current output");
-    row.appendChild(yes); row.appendChild(no);
-    box.appendChild(p); box.appendChild(row);
-    panel.insertBefore(box, document.getElementById("bt-list"));
-    no.addEventListener("click", function () { box.remove(); });
-    yes.addEventListener("click", function () {
-      box.remove();
-      setMsg("Switching output…");
-      fetch(SVC + "/bt/output", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: "bt" })
-      }).then(function (r) { return r.json(); })
-        .then(function (j) { setMsg(j.msg || ""); })
-        .catch(function () { setMsg("Control server not reachable"); })
-        .then(refresh);
-    });
+    ask("Connected to " + name + ". Play audio through it?", "Keep current", "Switch audio here")
+      .then(function (yes) { if (yes) setOutput("bt"); });
   }
 
   function render(st) {
     var sub = document.getElementById("bt-sub");
     var list = document.getElementById("bt-list");
     if (!sub || !list) return;
-    if (!st) { sub.textContent = "Bluetooth control server not reachable"; return; }
-    sub.textContent = st.powered
-      ? (st.scanning ? "Bluetooth on — scanning…" : "Bluetooth on")
-      : "Bluetooth adapter is off";
+    if (!st) { sub.textContent = "Not reachable"; return; }
+    sub.textContent = st.powered ? (st.scanning ? "Scanning…" : "On") : "Adapter off";
+    var keep = list.scrollTop;
     list.innerHTML = "";
 
     // ── where audio plays (independent of what's linked) ──────────────
@@ -1071,21 +1094,9 @@ cat <<'JSEOF' > "$ADDON_DIR/bluetooth-addon.js"
     (st.outputs || []).forEach(function (o) {
       var usable = o.ready !== false;
       var row = el("div", "bt-out" + (o.selected ? " sel" : "") + (usable ? "" : " off"));
-      row.appendChild(el("span", "tick", o.selected ? "\u2714" : ""));
+      row.appendChild(el("span", "bt-radio"));
       row.appendChild(el("div", "on", o.name));
-      if (usable && !o.selected) {
-        row.addEventListener("click", function () {
-          setMsg("Switching output…");
-          fetch(SVC + "/bt/output", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: o.id })
-          }).then(function (r) { return r.json(); })
-            .then(function (j) { setMsg(j.msg || ""); })
-            .catch(function () { setMsg("Control server not reachable"); })
-            .then(refresh);
-        });
-      }
+      if (usable && !o.selected) row.addEventListener("click", function () { setOutput(o.id); });
       list.appendChild(row);
     });
 
@@ -1093,42 +1104,46 @@ cat <<'JSEOF' > "$ADDON_DIR/bluetooth-addon.js"
     list.appendChild(el("div", "bt-sec", "Bluetooth devices"));
     var devs = st.devices || [];
     if (!devs.length) {
-      var e = el("div", null, "No devices yet — tap Scan with the speaker in pairing mode.");
+      var e = el("div", null, "No devices yet. Put the speaker in pairing mode and tap Scan for devices.");
       e.id = "bt-empty";
       list.appendChild(e);
+      list.scrollTop = keep;
       return;
     }
     devs.forEach(function (d) {
       var row = el("div", "bt-row");
-      var dot = el("span", "bt-dot" + (d.connected ? " connected" : (d.paired ? " paired" : "")));
       var nm = el("div", "bt-name");
       nm.appendChild(el("div", "n", d.name));
-      nm.appendChild(el("div", "m", d.mac));
-      row.appendChild(dot); row.appendChild(nm);
-      if (d.auto) row.appendChild(el("span", "bt-tag", "stays linked"));
+      var m = el("div", "m");
+      if (d.connected) m.appendChild(el("span", "c", "Connected"));
+      else m.appendChild(document.createTextNode(d.paired ? "Paired" : "Not paired"));
+      if (d.auto) m.appendChild(document.createTextNode(" · auto-reconnect"));
+      nm.appendChild(m);
+      row.appendChild(nm);
       // This section is purely the radio link. Where sound goes is the
       // "Audio output" list above, so a speaker can stay connected and
       // idle without stealing the audio.
+      if (d.paired) {
+        var f = el("button", "bt-btn forget", "Forget");
+        f.disabled = !!busyMac;
+        f.addEventListener("click", function () {
+          ask("Forget " + d.name + "? You'd need to pair it again to use it.", "Cancel", "Forget")
+            .then(function (yes) { if (yes) act("/bt/forget", d.mac, "Forgetting…"); });
+        });
+        row.appendChild(f);
+      }
       var busy = busyMac === d.mac;
       var main = el("button", "bt-btn",
         busy ? "Working…" : (d.connected ? "Disconnect" : "Connect"));
       main.disabled = !!busyMac;
       main.addEventListener("click", function () {
         if (d.connected) act("/bt/disconnect", d.mac, "Disconnecting…");
-        else act("/bt/connect", d.mac, "Connecting — this can take ~20s…");
+        else act("/bt/connect", d.mac, "Connecting — this can take about 20 seconds…");
       });
       row.appendChild(main);
-      if (d.paired) {
-        var f = el("button", "bt-btn forget", "\u2715");
-        f.title = "Forget this device";
-        f.disabled = !!busyMac;
-        f.addEventListener("click", function () {
-          if (confirm("Forget " + d.name + "?")) act("/bt/forget", d.mac, "Forgetting…");
-        });
-        row.appendChild(f);
-      }
       list.appendChild(row);
     });
+    list.scrollTop = keep;
   }
 
   function refresh() {
@@ -1138,7 +1153,7 @@ cat <<'JSEOF' > "$ADDON_DIR/bluetooth-addon.js"
       .catch(function () { lastStatus = null; render(null); });
   }
 
-  // ── wire up the Settings menu item ──────────────────────────────────
+  // ── wire up the PiSondra page row ───────────────────────────────────
   var item = document.getElementById("settings-bluetooth");
   if (item) {
     item.addEventListener("click", function (e) {
@@ -1166,7 +1181,7 @@ echo "✅ Injected bluetooth-addon.js into kiosk-wrapper.html (cache-busted v=${
 echo ""
 echo "Installed successfully:"
 echo ""
-echo "   Popup    : Settings ▸ Bluetooth on the kiosk (scan / connect / forget)"
+echo "   Use it   : PiSondra page ▸ Bluetooth (scan / connect / forget)"
 echo "   Server   : bt-control  (127.0.0.1:$BT_PORT, drives bluetoothctl)"
 echo "   Watchdog : bt-watchdog (auto-reconnects the chosen speaker, and"
 echo "              sets any never-seen sink to 100% once — new speakers"

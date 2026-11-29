@@ -171,5 +171,5 @@ EOF
 esac
 
 [ "$CHANGED_SERVICES" -eq 1 ] && sudo systemctl daemon-reload
-echo "✅ Done. Refresh the kiosk page (or it reloads itself from Settings ▸ Addons)."
+echo "✅ Done. Refresh the kiosk page (or it reloads itself from PiSondra ▸ Addons)."
 exit 0
