@@ -4,7 +4,7 @@
 #
 # Used by the Remove button in Settings ▸ Addons, and works over SSH too:
 #     bash ~/pisondra/uninstall-addon.sh bus
-# Ids: nowplaying tape spectrum bus games football bluetooth (see addons.list)
+# Ids: nowplaying tape spectrum bus games football bluetooth screensaver (see addons.list)
 #
 # Takes out the addon's tab / menu item, its files in ~/addons and its
 # background service, and undoes any change it made to Squeezelite. Your
@@ -158,9 +158,16 @@ EOF
     echo "  (Paired speakers and the Bluetooth/PipeWire packages are left in place.)"
     ;;
 
+  screensaver)
+    echo "Removing Screensaver…"
+    drop_page_lines 'src="addons/screensaver-config.js' 'src="addons/screensaver-addon.js' 'id="settings-screensaver"'
+    drop_service screensaver-server
+    drop_files screensaver-addon.js screensaver-config.js screensaver-server.py
+    ;;
+
   ""|-h|--help)
     echo "Usage: bash uninstall-addon.sh <id>"
-    echo "Ids: nowplaying tape spectrum bus games football bluetooth"
+    echo "Ids: nowplaying tape spectrum bus games football bluetooth screensaver"
     exit 1
     ;;
 

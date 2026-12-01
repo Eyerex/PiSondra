@@ -215,6 +215,7 @@
     if (a.addsTab && !a.installed && d.tabs >= d.tabLimit) {
       out.push(["You already have " + d.tabs + " tabs — the strip gets cramped past about " + d.tabLimit + ".", "warn"]);
     }
+    if (a.id === "screensaver") out.push(["Tip: switch off Material's own screensaver (Material ▸ Interface settings) so only this one comes on.", ""]);
     out.push(["Takes a minute or two — it may download what it needs.", ""]);
     return out;
   }
@@ -276,6 +277,12 @@
       });
     }
     if (a.id === "spectrum") return spectrumPlayer(a);
+    if (a.id === "screensaver") {
+      loading("Checking your current settings…");
+      return current(a).then(function (c) {
+        screensaverForm(a, c.wait || 5, c.night !== false);
+      });
+    }
     confirmStep(a, {});
   }
 
@@ -352,6 +359,29 @@
     box.appendChild(list);
     body().insertBefore(box, body().children[1] || null);
     foot().lastChild.disabled = !sel;
+  }
+
+  // ── Screensaver: wait time and night look ─────────────────────────────
+  function screensaverForm(a, wait, night) {
+    confirmStep(a, { wait: wait, night: night }, [], showList);
+    var box = el("div");
+    box.appendChild(el("div", "ka-sec", "Comes on after"));
+    var g = el("div", "ka-grid three");
+    [2, 5, 10, 15, 30].forEach(function (m) {
+      g.appendChild(btn(m + " minutes", m === wait ? "on" : "", function () { screensaverForm(a, m, night); }));
+    });
+    box.appendChild(g);
+    box.appendChild(el("div", "ka-sec", "Night"));
+    var row = el("div", "ka-row");
+    var nm = el("div", "ka-name");
+    nm.appendChild(el("div", "n", "Dim at night"));
+    nm.appendChild(el("div", "d", "Grey on black from 11pm to 7am, so it doesn't light up the room."));
+    row.appendChild(nm);
+    row.appendChild(el("span", "ka-switch" + (night ? " on" : "")));
+    row.style.cursor = "pointer";
+    row.addEventListener("click", function (e) { e.stopPropagation(); screensaverForm(a, wait, !night); });
+    box.appendChild(row);
+    body().insertBefore(box, body().children[1] || null);
   }
 
   // ── Bus: route keypad → direction → stop, up to three ─────────────────

@@ -82,6 +82,7 @@ already saved, so the music addons won't ask for it again. One reboot at the end
 | `games-helper.sh`       | Games                                        |
 | `football-helper.sh`    | Football Scores                              |
 | `bluetooth-helper.sh`   | Bluetooth Speaker (on the PiSondra page)     |
+| `screensaver-helper.sh` | Screensaver: clock, date and weather when idle |
 
 Each addon can also be run on its own, e.g. `bash ~/pisondra/bus-helper.sh`.
 Always run them from the `pisondra` folder: they share files that live there.

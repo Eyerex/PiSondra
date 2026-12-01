@@ -195,6 +195,15 @@ def current_choices(addon_id):
         r = re.search(r"refreshSeconds:\s*(\d+)", txt)
         refresh = int(r.group(1)) if r else 60
         return {"stops": stops[:3], "refresh": refresh if refresh in (30, 60, 120) else 60}
+    if addon_id == "screensaver":
+        try:
+            with open(os.path.join(ADDON_DIR, "screensaver-config.js"), encoding="utf-8") as f:
+                txt = f.read()
+        except OSError:
+            return {}
+        w = re.search(r"waitMinutes:\s*(\d+)", txt)
+        n = re.search(r"night:\s*(true|false)", txt)
+        return {"wait": int(w.group(1)) if w else 5, "night": (n.group(1) == "true") if n else True}
     return {}
 
 
@@ -236,6 +245,11 @@ def answers_to_env(addon_id, a):
         if not player:
             raise ValueError("Pick the player that plays your music")
         env["SPECTRUM_PLAYER"] = player
+    elif addon_id == "screensaver":
+        wait = int(a.get("wait", 5))
+        if wait not in (2, 5, 10, 15, 30):
+            wait = 5
+        env.update(SS_WAIT_MIN=str(wait), SS_NIGHT="y" if a.get("night", True) else "n")
     return env
 
 
