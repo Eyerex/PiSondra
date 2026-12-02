@@ -3,10 +3,21 @@
 **A touchscreen kiosk for Lyrion Music Server (LMS) on Raspberry Pi** — a
 Squeezelite player with Material Skin, clock, calendar and a 5-day weather
 panel, plus addons (Now Playing, Tape Deck, spectrum and VU meters, TfL buses,
-football scores, games, Bluetooth speakers) that you install and remove right
-from the screen.
+football scores, games, Bluetooth speakers, a screensaver) that you install
+and remove right from the screen.
 
 Runs on **Raspberry Pi OS** (not piCorePlayer — the installers use `apt`).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Weather tab](screenshots/weather.png) | ![Spectrum visualiser](screenshots/vis.png) |
+| **Weather** — clock, weather tile, calendar and 5-day forecast | **Vis** — spectrum analyser and meters that move with the music |
+| ![TfL bus arrivals](screenshots/buses.png) | ![Football scores](screenshots/football.png) |
+| **Buses** — live TfL arrivals for up to three routes | **Score** — your team plus the other English leagues |
+| ![Addons page](screenshots/addons.png) | ![Material Skin fullscreen](screenshots/fullscreen.png) |
+| **Addons** — install, reinstall or remove from the screen | **Fullscreen** — Material Skin filling the whole screen |
 
 ## 1. Install PiSondra
 
